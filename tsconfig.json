@@ -1,0 +1,49 @@
+{
+	"compilerOptions": {
+		"target": "esnext",
+		"lib": [
+			"dom",
+			"dom.iterable",
+			"esnext"
+		],
+		"allowJs": true,
+		"skipLibCheck": true,
+		"strict": true,
+		"forceConsistentCasingInFileNames": true,
+		"noEmit": true,
+		"esModuleInterop": true,
+		"module": "esnext",
+//		"module": "CommonJS",
+		"moduleResolution": "node",
+		"resolveJsonModule": true,
+		"isolatedModules": true,
+		"jsx": "preserve",
+		"incremental": true,
+		"paths": {
+			"@/*": [
+				"./src/*"
+			]
+		},
+		"plugins": [
+			{
+				"name": "next"
+			}
+		]
+	},
+	"include": [
+		"next-env.d.ts",
+		"**/*.ts",
+		"**/*.tsx",
+		".next/types/**/*.ts",
+		"cli.ts",
+		"src/app/handleLogout.js",
+		"src/app/dashboard/layout.jsx",
+		"src/app/register/useFormSubmission.js",
+		"src/features/checkout/step-1/handleAuth.js",
+		"src/app/forgot-password/useForgotPassword.js",
+		"src/app/dashboard/updateCheckoutState.js"
+	],
+	"exclude": [
+		"node_modules"
+	]
+}

@@ -1,0 +1,1 @@
+export { ContactCardBlock } from './ContactCardBlock'

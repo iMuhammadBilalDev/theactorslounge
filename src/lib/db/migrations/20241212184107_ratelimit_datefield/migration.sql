@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "RateLimit" ALTER COLUMN "lastRequest" SET DATA TYPE TIMESTAMP(6);

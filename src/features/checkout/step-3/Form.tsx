@@ -1,0 +1,355 @@
+'use client'
+
+import React, { useEffect, useState, useTransition } from 'react'
+import { Button } from '@nextui-org/button'
+import { FaChevronLeft, FaChevronRight } from 'react-icons/fa'
+import { useStateMachine } from 'little-state-machine'
+import { updateAction } from '@/features/checkout/checkout.session'
+import type { CheckoutState } from '@/features/checkout/checkout.types'
+import { Link } from '@nextui-org/link'
+import type {
+	AvailabilityResultViewModel,
+	TermDetails,
+} from '@/features/availability'
+import { fetchAvailability, TermStatus } from '@/features/availability'
+import { CircularProgress } from '@nextui-org/progress'
+import { framerTransitions } from '@/util'
+import { domAnimation, LazyMotion, m } from 'framer-motion'
+import { formatPrice } from '@/util/price'
+import { calculateInstalmentDate } from '@/features/checkout/checkout.actions'
+import { saveToDbAndPipedrive as UpdateCheckoutState } from '@/features/checkout/step-2/actions'
+import { Logger } from '@/util/logger'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useAuth } from '@/context/AuthContext'
+
+interface CheckoutTermAvailabilityProps
+	extends React.HTMLAttributes<HTMLFormElement> {
+	onBack: () => void
+	onNext: () => void
+}
+
+const CheckoutTermAvailability = React.forwardRef<
+	HTMLFormElement,
+	CheckoutTermAvailabilityProps
+>(({ className, onBack, onNext, ...props }, ref) => {
+
+	const params = useSearchParams()
+	const CL = params.get("classLocation")
+
+	const { actions, state } = useStateMachine({ updateAction })
+	const [isPending, startTransition] = useTransition()
+	const [termDetails, setTermDetails] = useState<TermDetails>()
+	const [error, setError] = useState<boolean>(false)
+
+	let classLocation:any;
+
+	if (CL) {
+		classLocation = CL
+	} else {
+		classLocation = state.Checkout.classLocation ?? null
+	}
+
+	const startAvailabilityCheck = async () => {
+		startTransition(async () => {
+			try {
+				const data: AvailabilityResultViewModel | null =
+					await fetchAvailability({ location: classLocation })
+				if (data) {
+					await saveAvailabilityResult(data)
+				} else {
+					setError(true)
+				}
+			} catch (error) {
+				setError(true)
+				console.error('An error occurred. Please try again.')
+			}
+		})
+	}
+
+	const saveAvailabilityResult = async (data: AvailabilityResultViewModel) => {
+		let termData
+		try {
+			if (!data) {
+				setError(true)
+				return
+			}
+			if (data.termBeginner && state.Checkout.experienceLevel === 'beginner') {
+				termData = data.termBeginner
+			}
+			if (state.Checkout.experienceLevel === 'pro') {
+				termData = data.termNonBeginner || data.termBeginner // Fallback to beginner products
+			}
+
+			if (!termData) {
+				setError(true)
+				return
+			}
+
+			setTermDetails(termData)
+
+			// (TODO: Move to availability.model.ts)
+			// @ts-expect-error
+			const stateUpdate: CheckoutState = {
+				termStatus: termData.status,
+				termTitle: `${termData.season} Term ${termData.year} (${termData.classLocation})`,
+				termStartDate: `Week commencing ${termData.startDate}`,
+				termPriceFull: termData.priceFull,
+				termPriceFullFormatted: formatPrice(termData.priceFull),
+				termPriceDeposit: termData.priceDeposit,
+				termPriceDepositFormatted: formatPrice(termData.priceDeposit),
+				termPriceRemaining: termData.priceRemaining,
+				termPriceRemainingFormatted: formatPrice(termData.priceRemaining),
+				termPriceInstalment: termData.priceInstalment,
+				termPriceInstalmentFormatted: formatPrice(termData.priceInstalment),
+				termFullPaymentNow: termData.fullPaymentNow,
+				termBalanceDueDate: termData.balanceDueDate?.toString() ?? '',
+				termNextPayment: '',
+				termDepositOption: !termData.fullPaymentNow,
+				instalmentTwoDate: await calculateInstalmentDate(2),
+				instalmentThreeDate: await calculateInstalmentDate(3),
+			}
+			actions.updateAction(stateUpdate)
+
+			try {
+				await UpdateCheckoutState(stateUpdate, state.Checkout)
+			} catch (error) {
+				Logger.error('Failed to update checkout state', error)
+				setError(true)
+			}
+		} catch (error) {
+			Logger.error('Failed to save availability result', error)
+			setError(true)
+		}
+	}
+
+	useEffect(() => {
+		startAvailabilityCheck()
+	}, [classLocation])
+
+	return (
+		<div className="flex flex-col gap-y-8">
+			<div className="w-full text-medium text-default-500">
+				{isPending && (
+					<div className="flex items-center justify-center gap-x-6">
+						<CircularProgress
+							size="lg"
+							classNames={{
+								indicator: 'stroke-primary',
+							}}
+							aria-label="Loading..."
+						/>
+						<h1 className="mb-0 text-3xl">Checking class availability...</h1>
+					</div>
+				)}
+			</div>
+			{!isPending && (
+				<LazyMotion features={domAnimation}>
+					<m.div
+						key={'page'}
+						animate="center"
+						className="w-full"
+						custom={1}
+						exit="exit"
+						initial="exit"
+						transition={{
+							y: {
+								ease: 'backOut',
+								duration: 0.35,
+							},
+							opacity: { duration: 0.4 },
+						}}
+						variants={framerTransitions}
+					>
+						<div className="flex flex-col gap-y-8">
+							{!error && (
+								<>
+									{termDetails?.status === TermStatus.Full && (
+										<div>
+											<h1 className="mb-3 text-3xl text-danger">
+												Fully booked!
+											</h1>
+										</div>
+									)}
+									{termDetails?.status === TermStatus.Closed && (
+										<div>
+											<h1 className="mb-3 text-3xl text-danger">
+												Course not open for bookings
+											</h1>
+											<p>
+												We are very sorry, but the next term at your chosen
+												location is not accepting bookings at this time.
+											</p>
+											<p className="mb-0">
+												If you have any questions, please get in touch at{' '}
+												<a href="act@theactorslounge.co.uk">
+													act@theactorslounge.co.uk
+												</a>
+												.
+											</p>
+										</div>
+									)}
+									{(termDetails?.status === TermStatus.OK ||
+										termDetails?.status === TermStatus.Limited) && (
+										<div>
+											<h1 className="mb-3 text-3xl text-success-600">
+												Good news!
+											</h1>
+											<p className="mb-0">
+												We have a place available next term at your chosen
+												location.
+											</p>
+										</div>
+									)}
+									<div className="flex flex-col gap-y-6 border border-butterscotch-600 p-6">
+										{termDetails?.season &&
+											termDetails?.classLocation &&
+											termDetails?.year && (
+												<div className="flex">
+													<div className="w-28">
+														<p className="mb-0 font-bold">Term</p>
+													</div>
+													<div className="flex w-3/4 flex-col gap-y-1">
+														<span>
+															{termDetails?.season} Term {termDetails?.year}{' '}
+															{termDetails?.classLocation ? (
+																`(${termDetails?.classLocation})`
+															) : (
+																<></>
+															)}
+														</span>
+													</div>
+												</div>
+											)}
+										{termDetails?.status !== TermStatus.Closed && (
+											<>
+												{/* {termDetails?.startDate &&
+													typeof termDetails?.startDate === 'string' && (
+														<div className="flex">
+															<div className="w-28">
+																<p className="mb-0 font-bold">Date</p>
+															</div>
+															<div className="flex w-3/4 flex-col gap-y-1">
+																<span>
+																	Week commencing {termDetails?.startDate}
+																</span>
+																<span className="text-sm text-default-500">
+																	Precise start date to be confirmed
+																</span>
+															</div>
+														</div>
+													)} */}
+												{termDetails?.status !== TermStatus.Full && (
+													<>
+														<div className="flex">
+															<div className="w-28">
+																<span className="font-bold">Availability</span>
+															</div>
+															<div className="flex w-3/4 flex-col gap-y-1">
+																<span className="font-bold text-warning-600">
+																	Limited
+																</span>
+																<span className="text-sm text-default-500">
+																	Be quick before we're fully booked!
+																</span>
+															</div>
+														</div>
+													</>
+												)}
+											</>
+										)}
+									</div>
+									{termDetails?.status === TermStatus.Full && (
+										<div>
+											<p>
+												Unfortunately the course that you have applied for is
+												now full. Rest assured that you will be placed on our
+												waiting list and should a space become available before
+												the start of term, we will be in touch.
+											</p>
+											<p className="mb-0">
+												Alternatively you can secure your place on the following
+												term by getting in touch with us at{' '}
+												<a href="act@theactorslounge.co.uk">
+													act@theactorslounge.co.uk
+												</a>
+												.
+											</p>
+										</div>
+									)}
+									<div className="col-span-2 flex w-full items-center justify-center gap-x-4">
+										{termDetails?.status !== TermStatus.Full && (
+											<>
+												<Button
+													variant="bordered"
+													onPress={onBack}
+													className="disabled:hidden"
+												>
+													<FaChevronLeft
+														size={12}
+														className="text-foreground"
+													/>
+													Back
+												</Button>
+												<Button
+													color="primary"
+													radius="sm"
+													variant="solid"
+													onClick={onNext}
+												>
+													Continue
+													<FaChevronRight size={12} />
+												</Button>
+											</>
+										)}
+										{termDetails?.status === TermStatus.Full && (
+											<Button
+												variant="bordered"
+												className="disabled:hidden"
+												href="/"
+												as={Link}
+											>
+												<FaChevronLeft size={12} className="text-foreground" />
+												Back to home page
+											</Button>
+										)}
+									</div>
+								</>
+							)}
+							{error && (
+								<>
+									<div>
+										<h1 className="mb-3 text-3xl text-danger">
+											Sorry, but an error has occurred
+										</h1>
+										<p className="mb-0">
+											Please go back to check your details and try again. If the
+											error persists, please contact us at{' '}
+											<a href="mailto:act@theactorslounge.co.uk">
+												act@theactorslounge.co.uk
+											</a>{' '}
+											and we will endeavour to assist as soon as possible.
+										</p>
+									</div>
+									<div className="col-span-2 flex w-full items-center justify-center gap-x-4">
+										<Button
+											variant="bordered"
+											onPress={onBack}
+											className="disabled:hidden"
+										>
+											<FaChevronLeft size={12} className="text-foreground" />
+											Back
+										</Button>
+									</div>
+								</>
+							)}
+						</div>
+					</m.div>
+				</LazyMotion>
+			)}
+		</div>
+	)
+})
+
+CheckoutTermAvailability.displayName = 'CheckoutTermAvailability'
+
+export default CheckoutTermAvailability

@@ -1,0 +1,1 @@
+export { SiteFooterBlock } from './SiteFooterBlock'

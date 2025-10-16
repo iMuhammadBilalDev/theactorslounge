@@ -1,0 +1,110 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+	html {
+		@apply text-lg leading-snug;
+	}
+	h1 {
+		@apply font-heading font-bold;
+		@apply text-5xl md:text-5xl lg:text-6xl;
+		@apply leading-none;
+		@apply text-foreground dark:text-white;
+		@apply mb-5 md:mb-6;
+	}
+	h2 {
+		@apply font-heading font-bold;
+		@apply text-2xl md:text-3xl lg:text-4xl;
+		@apply leading-tight;
+		@apply text-foreground dark:text-white;
+		@apply mb-5 md:mb-6;
+	}
+	h3 {
+		@apply font-heading font-bold;
+		@apply text-xl md:text-2xl lg:text-2xl;
+		@apply leading-tight;
+		@apply text-foreground dark:text-white;
+		@apply mb-3 mt-8 md:mb-4;
+	}
+	h3:first-child {
+		@apply mt-0;
+	}
+	h4 {
+		@apply font-heading font-bold;
+		@apply text-base md:text-lg lg:text-lg;
+		@apply leading-tight;
+		@apply text-foreground dark:text-white;
+		@apply mb-3 mt-8 md:mb-4;
+	}
+	p {
+		@apply text-foreground dark:text-white;
+		@apply mb-5;
+	}
+	div p:last-child {
+		@apply mb-0;
+	}
+	a {
+		@apply text-primary hover:underline dark:text-white dark:no-underline;
+	}
+	a[role='button'] {
+		@apply hover:no-underline;
+	}
+	ul {
+		list-style: disc;
+		margin-bottom: 30px;
+	}
+	ul[data-slot='listbox'] {
+		list-style: none;
+		margin-bottom: 0;
+	}
+	code {
+		@apply font-body text-xs text-default-600;
+	}
+}
+
+@layer components {
+	.subtitle {
+		@apply font-bold uppercase tracking-widest text-primary dark:text-gold-400;
+		@apply leading-4;
+		@apply mb-3 block;
+	}
+	.block-header {
+		@apply mx-auto mb-12 w-full text-center md:mb-12;
+		h1,
+		h2,
+		h3 {
+			@apply mx-auto max-w-3xl;
+		}
+		h2 {
+			@apply text-3xl md:text-4xl lg:text-5xl;
+		}
+	}
+	.portable {
+		ul,
+		li {
+			@apply list-inside;
+		}
+	}
+	.line-clamp-3 {
+		display: -webkit-box;
+		-webkit-line-clamp: 3;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.no-scrollbar {
+		-ms-overflow-style: none;
+		scrollbar-width: none;
+	}
+	.no-scrollbar::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+/* 🔥 Fix: remove highlight from blockquote text */
+blockquote *,
+blockquote span,
+blockquote mark,
+blockquote p {
+	background-color: transparent !important;
+}

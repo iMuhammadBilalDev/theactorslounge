@@ -1,0 +1,1 @@
+export { FormTutorRegisterBlock } from './FormTutorRegisterBlock'
